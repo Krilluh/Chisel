@@ -17,7 +17,7 @@ A gym and food tracking web app for iPhone, built with plain HTML, CSS and JavaS
 Food data from Open Food Facts (ODbL). Barcode reading by html5-qrcode.
 
 ## Screenshots
-_Add yours here._
+
 
 ## What I learned
-_Write this in your own words._
+
