@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rack: gym and food log</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef0f3;--card:#fff;--ink:#17202b;--mute:#5d6877;--line:#cfd5dd;--blue:#1f4fd1}
+@media(prefers-color-scheme:dark){:root{--bg:#10151d;--card:#1a212c;--ink:#eef1f5;--mute:#9aa6b5;--line:#323c4a;--blue:#4f7cf0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;padding:env(safe-area-inset-top) 14px calc(90px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:auto}
+h1{font-stretch:condensed;font-size:2rem;margin:16px 0}
+section{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
+h2{font-size:1.1rem;margin:0 0 8px}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
+button{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.row{display:flex;gap:6px;margin-top:8px}.row>*{flex:1}
+label{display:block;margin-top:8px;color:var(--mute)}label>*{display:block;width:100%;color:var(--ink)}
+small{color:var(--mute)}progress{width:100%;accent-color:var(--blue)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:0;color:var(--mute)}nav button.on{color:var(--blue)}
+svg{width:100%;height:90px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const KEY='rack1';
+let S={days:4,gear:'gym',focus:'Chest',sets:{},food:[],water:{},weight:{},goal:{cal:2400,p:160,c:260,f:75,water:100}};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+let tab='Train',day=0;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Could not save on this device.')}};
+const today=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=id=>document.getElementById(id);
+
+// muscle: [full gym, dumbbells]
+const EX={Chest:[['Bench press','Dumbbell bench press'],['Incline machine press','Incline dumbbell press']],
+Back:[['Lat pulldown','One-arm dumbbell row'],['Seated cable row','Chest-supported row']],
+Shoulders:[['Overhead press','Dumbbell shoulder press'],['Cable lateral raise','Lateral raise']],
+Biceps:[['Cable curl','Dumbbell curl']],Triceps:[['Triceps pushdown','Overhead extension']],
+Quads:[['Back squat','Goblet squat'],['Leg press','Split squat']],
+Hamstrings:[['Romanian deadlift','Dumbbell Romanian deadlift'],['Leg curl','Single-leg deadlift']],
+Glutes:[['Hip thrust','Dumbbell hip thrust']],Calves:[['Calf raise machine','Dumbbell calf raise']],Abs:[['Cable crunch','Weighted crunch']]};
+const PUSH=['Chest','Shoulders','Triceps'],PULL=['Back','Biceps','Abs'],LEGS=['Quads','Hamstrings','Glutes','Calves'];
+const UP=['Chest','Back','Shoulders','Biceps','Triceps'],LOW=[...LEGS,'Abs'],FULL=['Quads','Chest','Back','Hamstrings','Shoulders','Abs'];
+const PLANS={2:[['Full body A',FULL],['Full body B',FULL]],3:[['Full body A',FULL],['Full body B',FULL],['Full body C',FULL]],
+4:[['Upper A',UP],['Lower A',LOW],['Upper B',UP],['Lower B',LOW]],
+5:[['Push',PUSH],['Pull',PULL],['Legs',LEGS],['Upper',UP],['Lower',LOW]],
+6:[['Push A',PUSH],['Pull A',PULL],['Legs A',LEGS],['Push B',PUSH],['Pull B',PULL],['Legs B',LEGS]]};
+
+function workout(){
+  const [name,ms]=PLANS[S.days][day],gi=S.gear==='gym'?0:1,f=S.focus;
+  const order=ms.includes(f)?[f,...ms.filter(m=>m!==f)]:ms;
+  const list=[];
+  order.forEach(m=>{
+    const n=m===f||order.length<5?2:1;
+    EX[m].slice(0,n).forEach((e,i)=>list.push({n:e[EX[m].length>1&&name.endsWith('B')&&order.length>=5&&m!==f?1:i][gi],m,sets:m===f?4:3}));
+  });
+  return {name,list};
+}
+const opt=(arr,v)=>arr.map(([k,t])=>`<option value="${k}" ${k==v?'selected':''}>${t}</option>`).join('');
+const num=(id,ph)=>`<input id="${id}" type="number" inputmode="decimal" min="0" placeholder="${ph}" aria-label="${ph}">`;
+
+const VIEWS={
+Train(){
+  const w=workout();
+  return `<section><h2>Your split</h2>
+  <label>Days per week<select onchange="S.days=+this.value;day=0;save();draw()">${opt([2,3,4,5,6].map(n=>[n,n]),S.days)}</select></label>
+  <label>Equipment<select onchange="S.gear=this.value;save();draw()">${opt([['gym','Full gym'],['db','Dumbbells and bench']],S.gear)}</select></label>
+  <label>Muscle to prioritize<select onchange="S.focus=this.value;save();draw()">${opt(Object.keys(EX).map(m=>[m,m]),S.focus)}</select></label></section>
+  <section><h2>Workout</h2><select style="width:100%" aria-label="Workout day" onchange="day=+this.value;draw()">${opt(PLANS[S.days].map((p,i)=>[i,p[0]]),day)}</select></section>`+
+  w.list.map((x,i)=>{
+    const log=S.sets[x.n]||[],now=log.filter(s=>s.d===today()),last=log[log.length-1];
+    return `<section><h2>${x.n}</h2><small>${x.m}, ${x.sets} sets of 8 to 12. ${last?`Last set: ${last.w} lb × ${last.r}`:'No sets logged yet.'}</small>
+    <div class="row">${num('w'+i,'lb')}${num('r'+i,'reps')}<button onclick="logSet(${i})">Log set</button></div>
+    <small>Today: ${now.length} of ${x.sets}</small></section>`}).join('');
+},
+Food(){
+  const items=S.food.filter(x=>x.d===today()),g=S.goal;
+  const bars=[['cal','Calories'],['p','Protein (g)'],['c','Carbs (g)'],['f','Fat (g)']].map(([k,t])=>{
+    const v=Math.round(items.reduce((a,x)=>a+x[k],0));
+    return `<div>${t}: ${v} of ${g[k]}<progress max="${g[k]||1}" value="${v}"></progress></div>`}).join('');
+  return `<section><h2>Today</h2>${bars}</section>
+  <section><h2>Add food</h2><input id="fn" placeholder="Food name" aria-label="Food name" style="width:100%">
+  <div class="row">${num('cal','Calories')}${num('p','Protein')}</div><div class="row">${num('c','Carbs')}${num('f','Fat')}</div>
+  <div class="row"><button onclick="addFood()">Add food</button></div></section>
+  <section>${items.map(x=>`<div class="row"><span>${esc(x.n)}, ${x.cal} cal</span><button style="flex:0" onclick="S.food.splice(${S.food.indexOf(x)},1);save();draw()">Delete</button></div>`).join('')||'Add your first food above.'}</section>`;
+},
+Body(){
+  const oz=S.water[today()]||0,g=S.goal.water;
+  let streak=0,d=new Date();
+  if(oz<g)d.setDate(d.getDate()-1);
+  while((S.water[today(d)]||0)>=g){streak++;d.setDate(d.getDate()-1)}
+  const ws=Object.entries(S.weight).sort().slice(-30),v=ws.map(x=>x[1]),lo=Math.min(...v),span=Math.max(...v)-lo||1;
+  const pts=v.map((y,i)=>`${5+i*290/(v.length-1||1)},${80-(y-lo)/span*70}`).join(' ');
+  return `<section><h2>Water: ${oz} of ${g} oz</h2><progress max="${g}" value="${oz}"></progress>
+  <small>${oz>=g?'Goal hit. ':''}Streak: ${streak} day${streak===1?'':'s'}</small>
+  <div class="row"><button onclick="water(8)">Add 8 oz</button><button onclick="water(16)">Add 16 oz</button><button onclick="water(-8)">Remove 8 oz</button></div></section>
+  <section><h2>Weigh-in</h2>${v.length?`<small>Latest: ${v[v.length-1]} lb</small><svg viewBox="0 0 300 90" role="img" aria-label="Weight trend"><polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linecap="round"/></svg>`:'<small>Log a weight to start your trend line.</small>'}
+  <div class="row">${num('bw','Weight in lb')}<button onclick="weigh()">Save weight</button></div></section>`;
+},
+Goals(){
+  return `<section><h2>Daily goals</h2>${[['cal','Calories'],['p','Protein (g)'],['c','Carbs (g)'],['f','Fat (g)'],['water','Water (oz)']].map(([k,t])=>
+  `<label>${t}<input type="number" min="1" value="${S.goal[k]}" onchange="S.goal.${k}=+this.value||S.goal.${k};save();draw()"></label>`).join('')}
+  <p><small>The starting numbers are placeholders, not advice for your body. Set your own.</small></p></section>`;
+}};
+
+function logSet(i){const x=workout().list[i],w=+$('w'+i).value,r=+$('r'+i).value;if(!r)return;(S.sets[x.n]=S.sets[x.n]||[]).push({d:today(),w,r});save();draw()}
+function addFood(){const n=$('fn').value.trim();if(!n)return $('fn').focus();const o={d:today(),n};['cal','p','c','f'].forEach(k=>o[k]=+$(k).value||0);S.food.push(o);save();draw()}
+function water(a){S.water[today()]=Math.max(0,(S.water[today()]||0)+a);save();draw()}
+function weigh(){const w=+$('bw').value;if(w>0){S.weight[today()]=w;save();draw()}}
+function draw(){
+  $('app').innerHTML=`<h1>${tab}</h1>`+VIEWS[tab]();
+  $('nav').innerHTML=Object.keys(VIEWS).map(t=>`<button class="${t===tab?'on':''}" onclick="tab='${t}';draw();scrollTo(0,0)">${t}</button>`).join('');
+}
+draw();
+</script>
+</body>
+</html>
