@@ -4,27 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Rack: gym and food log</title>
+<title>Chisel</title>
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#0e0b16">
 <style>
-:root{color-scheme:light dark;--bg:#eef0f3;--card:#fff;--ink:#17202b;--mute:#5d6877;--line:#cfd5dd;--blue:#1f4fd1}
-@media(prefers-color-scheme:dark){:root{--bg:#10151d;--card:#1a212c;--ink:#eef1f5;--mute:#9aa6b5;--line:#323c4a;--blue:#4f7cf0}}
+:root{color-scheme:dark;--bg:#0e0b16;--card:#1a1627;--ink:#f4f2fa;--mute:#a29cb8;--line:#332c4a;--blue:#8b5cff;--pop:#c8ff3d}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;padding:env(safe-area-inset-top) 14px calc(90px + env(safe-area-inset-bottom))}
-main{max-width:520px;margin:auto}
-h1{font-stretch:condensed;font-size:2rem;margin:16px 0}
-section{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
+main,header{max-width:520px;margin:auto}
+header{display:flex;align-items:center;gap:10px;padding-top:14px;font:italic 900 1.6rem system-ui}
+header svg{width:40px;height:40px}
+h1{font-size:2rem;margin:12px 0}
+section{background:var(--card);border-radius:18px;padding:16px;margin-bottom:12px}
 h2{font-size:1.1rem;margin:0 0 8px}
-input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
-button{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+input,select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+button{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
 .row{display:flex;gap:6px;margin-top:8px}.row>*{flex:1}
-label{display:block;margin-top:8px;color:var(--mute)}label>*{display:block;width:100%;color:var(--ink)}
-small{color:var(--mute)}progress{width:100%;accent-color:var(--blue)}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
-nav button{flex:1;background:none;border:0;color:var(--mute)}nav button.on{color:var(--blue)}
-svg{width:100%;height:90px}
+label{display:block;margin-top:8px;color:var(--mute)}label>*{display:block;width:100%}
+small{color:var(--mute)}progress{width:100%;accent-color:var(--pop)}
+.set{display:grid;grid-template-columns:28px 1fr 64px 56px 44px;gap:6px;align-items:center;margin-top:6px;text-align:center}
+.set input,.set button{padding:8px 4px;width:100%}
+.set .done{background:var(--pop);border-color:var(--pop);color:#0e0b16}
+.ring{width:170px;height:170px;border-radius:50%;margin:8px auto;display:grid;place-items:center;background:conic-gradient(var(--pop) var(--p),var(--line) 0)}
+.ring>div{width:140px;height:140px;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center}
+.big{font-size:2.2rem;font-weight:900}
+.stats{display:flex;text-align:center}.stats>div{flex:1}
+.bars{display:flex;gap:6px;height:90px;align-items:flex-end;margin-top:12px;text-align:center}
+.bars>div{flex:1}.bars i{display:block;background:var(--blue);border-radius:4px;min-height:3px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:0;color:var(--mute);padding:8px 0}nav button.on{color:var(--pop)}
+main svg{width:100%;height:90px}
 </style>
 </head>
 <body>
+<header><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#8b5cff"/><path d="M24 6l10 10-6 2-6-6z" fill="#fff"/><path d="M21 13l6 6-14 15-7-7z" fill="#c8ff3d"/></svg>Chisel</header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
@@ -74,17 +87,24 @@ Train(){
   <label>Muscle to prioritize<select onchange="S.focus=this.value;save();draw()">${opt(Object.keys(EX).map(m=>[m,m]),S.focus)}</select></label></section>
   <section><h2>Workout</h2><select style="width:100%" aria-label="Workout day" onchange="day=+this.value;draw()">${opt(PLANS[S.days].map((p,i)=>[i,p[0]]),day)}</select></section>`+
   w.list.map((x,i)=>{
-    const log=S.sets[x.n]||[],now=log.filter(s=>s.d===today()),last=log[log.length-1];
-    return `<section><h2>${x.n}</h2><small>${x.m}, ${x.sets} sets of 8 to 12. ${last?`Last set: ${last.w} lb × ${last.r}`:'No sets logged yet.'}</small>
-    <div class="row">${num('w'+i,'lb')}${num('r'+i,'reps')}<button onclick="logSet(${i})">Log set</button></div>
-    <small>Today: ${now.length} of ${x.sets}</small></section>`}).join('');
+    const log=S.sets[x.n]||[],now=log.filter(s=>s.d===today()),old=log.filter(s=>s.d!==today()),pd=old.length&&old[old.length-1].d,prev=old.filter(s=>s.d===pd);
+    let rows='';
+    for(let k=0;k<Math.max(x.sets,now.length+1);k++){
+      const n=now[k],p=prev[k],next=k===now.length;
+      rows+=`<div class="set"><b>${k+1}</b><small>${p?p.w+' × '+p.r:'-'}</small>`+
+      (n?`<span>${n.w}</span><span>${n.r}</span><button class="done" aria-label="Undo set" ${k===now.length-1?`onclick="undo(${i})"`:''}>✓</button>`
+      :next?`${num('w'+i,'lb')}${num('r'+i,'reps')}<button aria-label="Log set" onclick="logSet(${i})">✓</button>`
+      :'<span>-</span><span>-</span><span></span>')+'</div>';
+    }
+    return `<section><h2>${x.n}</h2><small>${x.m}, ${x.sets} sets of 8 to 12</small><div class="set"><small>Set</small><small>Previous</small><small>lb</small><small>Reps</small><span></span></div>${rows}</section>`}).join('');
 },
 Food(){
   const items=S.food.filter(x=>x.d===today()),g=S.goal;
-  const bars=[['cal','Calories'],['p','Protein (g)'],['c','Carbs (g)'],['f','Fat (g)']].map(([k,t])=>{
+  const sum=k=>Math.round(items.reduce((a,x)=>a+x[k],0)),eaten=sum('cal'),left=g.cal-eaten;
+  const bars=[['p','Protein (g)'],['c','Carbs (g)'],['f','Fat (g)']].map(([k,t])=>{
     const v=Math.round(items.reduce((a,x)=>a+x[k],0));
     return `<div>${t}: ${v} of ${g[k]}<progress max="${g[k]||1}" value="${v}"></progress></div>`}).join('');
-  return `<section><h2>Today</h2>${bars}</section>
+  return `<section><div class="ring" style="--p:${Math.min(100,eaten/g.cal*100)}%"><div><span class="big">${Math.abs(left)}</span><small>calories ${left<0?'over':'left'}</small></div></div>${bars}</section>
   <section><h2>Add food</h2><input id="fn" placeholder="Food name" aria-label="Food name" style="width:100%">
   <div class="row">${num('cal','Calories')}${num('p','Protein')}</div><div class="row">${num('c','Carbs')}${num('f','Fat')}</div>
   <div class="row"><button onclick="addFood()">Add food</button></div></section>
@@ -103,6 +123,15 @@ Body(){
   <section><h2>Weigh-in</h2>${v.length?`<small>Latest: ${v[v.length-1]} lb</small><svg viewBox="0 0 300 90" role="img" aria-label="Weight trend"><polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linecap="round"/></svg>`:'<small>Log a weight to start your trend line.</small>'}
   <div class="row">${num('bw','Weight in lb')}<button onclick="weigh()">Save weight</button></div></section>`;
 },
+History(){
+  const days={};
+  Object.entries(S.sets).forEach(([name,l])=>l.forEach(x=>{const d=days[x.d]=days[x.d]||{sets:0,vol:0,ex:new Set()};d.sets++;d.vol+=x.w*x.r;d.ex.add(name)}));
+  const week=[...Array(7)].map((_,i)=>{const t=new Date();t.setDate(t.getDate()-6+i);return {t,...(days[today(t)]||{sets:0,vol:0})}});
+  const max=Math.max(1,...week.map(x=>x.sets));
+  return `<section><h2>Last 7 days</h2><div class="stats">${[[week.filter(x=>x.sets).length,'workouts'],[week.reduce((a,x)=>a+x.sets,0),'sets'],[Math.round(week.reduce((a,x)=>a+x.vol,0)).toLocaleString(),'lb lifted']].map(([v,t])=>`<div><div class="big">${v}</div><small>${t}</small></div>`).join('')}</div>
+  <div class="bars">${week.map(x=>`<div><i style="height:${x.sets/max*65}px"></i><small>${'SMTWTFS'[x.t.getDay()]}</small></div>`).join('')}</div></section>`+
+  (Object.keys(days).sort().reverse().slice(0,20).map(k=>{const d=days[k];return `<section><h2>Workout on ${k}</h2><p>${d.sets} sets, ${Math.round(d.vol).toLocaleString()} lb</p><small>${[...d.ex].join(', ')}</small><div class="row"><button onclick="share('${k}',${d.sets},${Math.round(d.vol)})">Share</button></div></section>`}).join('')||'<section>Log a set in Train and your workout shows up here.</section>');
+},
 Goals(){
   return `<section><h2>Daily goals</h2>${[['cal','Calories'],['p','Protein (g)'],['c','Carbs (g)'],['f','Fat (g)'],['water','Water (oz)']].map(([k,t])=>
   `<label>${t}<input type="number" min="1" value="${S.goal[k]}" onchange="S.goal.${k}=+this.value||S.goal.${k};save();draw()"></label>`).join('')}
@@ -110,6 +139,8 @@ Goals(){
 }};
 
 function logSet(i){const x=workout().list[i],w=+$('w'+i).value,r=+$('r'+i).value;if(!r)return;(S.sets[x.n]=S.sets[x.n]||[]).push({d:today(),w,r});save();draw()}
+function undo(i){const l=S.sets[workout().list[i].n];l.pop();save();draw()}
+function share(d,n,v){const text=`Chisel workout ${d}: ${n} sets, ${v} lb lifted`;if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard.writeText(text).then(()=>alert('Copied'))}
 function addFood(){const n=$('fn').value.trim();if(!n)return $('fn').focus();const o={d:today(),n};['cal','p','c','f'].forEach(k=>o[k]=+$(k).value||0);S.food.push(o);save();draw()}
 function water(a){S.water[today()]=Math.max(0,(S.water[today()]||0)+a);save();draw()}
 function weigh(){const w=+$('bw').value;if(w>0){S.weight[today()]=w;save();draw()}}
