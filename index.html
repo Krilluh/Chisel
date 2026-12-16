@@ -15,9 +15,9 @@ main,header{max-width:520px;margin:auto}
 header{display:flex;align-items:center;gap:10px;padding-top:14px;font:italic 900 1.6rem system-ui}
 header svg{width:40px;height:40px}
 h1{font-size:2rem;margin:12px 0}
-section{background:var(--card);border-radius:18px;padding:16px;margin-bottom:12px}
+section{background:var(--card);border-radius:26px;padding:16px;margin-bottom:12px}
 h2{font-size:1.1rem;margin:0 0 8px}
-input,select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+input,select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0}
 button{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
 .row{display:flex;gap:6px;margin-top:8px}.row>*{flex:1}
 label{display:block;margin-top:8px;color:var(--mute)}label>*{display:block;width:100%}
@@ -32,7 +32,7 @@ small{color:var(--mute)}progress{width:100%;accent-color:var(--pop)}
 .bars{display:flex;gap:6px;height:90px;align-items:flex-end;margin-top:12px;text-align:center}
 .bars>div{flex:1}.bars i{display:block;background:var(--blue);border-radius:4px;min-height:3px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
-nav button{flex:1;background:none;border:0;color:var(--mute);padding:8px 0}nav button.on{color:var(--pop)}
+nav button{flex:1;font-size:.8rem;background:none;border:0;color:var(--mute);padding:8px 0}nav button.on{color:var(--pop)}
 main svg{width:100%;height:90px}
 </style>
 </head>
@@ -44,7 +44,7 @@ main svg{width:100%;height:90px}
 const KEY='rack1';
 let S={days:4,gear:'gym',focus:'Chest',sets:{},food:[],water:{},weight:{},goal:{cal:2400,p:160,c:260,f:75,water:100}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
-let tab='Train',day=0;
+let tab='Home',day=0;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Could not save on this device.')}};
 const today=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -79,6 +79,15 @@ const opt=(arr,v)=>arr.map(([k,t])=>`<option value="${k}" ${k==v?'selected':''}>
 const num=(id,ph)=>`<input id="${id}" type="number" inputmode="decimal" min="0" placeholder="${ph}" aria-label="${ph}">`;
 
 const VIEWS={
+Home(){
+  const w=workout(),done=w.list.reduce((a,x)=>a+(S.sets[x.n]||[]).filter(s=>s.d===today()).length,0),all=w.list.reduce((a,x)=>a+x.sets,0);
+  const oz=S.water[today()]||0,ws=Object.entries(S.weight).sort(),now=ws.length?ws[ws.length-1][1]:0,P=S.plan;
+  const card=(t,body,to)=>`<section><h2>${t}</h2>${body}<div class="row"><button onclick="go('${to}')">Open ${to}</button></div></section>`;
+  return VIEWS.Food().split('<section><h2>Add food')[0]+
+  card('Workout: '+w.name,`<progress max="${all}" value="${done}"></progress><small>${done} of ${all} sets today. ${w.list.map(x=>x.n).join(', ')}</small>`,'Train')+
+  card('Water',`<progress max="${S.goal.water}" value="${oz}"></progress><small>${oz} of ${S.goal.water} oz</small>`,'Body')+
+  card('Weight goal',P&&P.target?`<p>${now||P.weight} lb now, ${P.target} lb by ${P.end}</p><progress max="1" value="${Math.max(0,Math.min(1,(P.weight-(now||P.weight))/(P.weight-P.target||1)))}"></progress>`:'<p>No goal yet. Build your plan in Goals.</p>','Goals');
+},
 Train(){
   const w=workout();
   return `<section><h2>Your split</h2>
@@ -133,14 +142,44 @@ History(){
   (Object.keys(days).sort().reverse().slice(0,20).map(k=>{const d=days[k];return `<section><h2>Workout on ${k}</h2><p>${d.sets} sets, ${Math.round(d.vol).toLocaleString()} lb</p><small>${[...d.ex].join(', ')}</small><div class="row"><button onclick="share('${k}',${d.sets},${Math.round(d.vol)})">Share</button></div></section>`}).join('')||'<section>Log a set in Train and your workout shows up here.</section>');
 },
 Goals(){
-  return `<section><h2>Daily goals</h2>${[['cal','Calories'],['p','Protein (g)'],['c','Carbs (g)'],['f','Fat (g)'],['water','Water (oz)']].map(([k,t])=>
+  const P=S.plan||{sex:'m',act:1.35,days:S.days};
+  const f=(id,t,type)=>`<label>${t}<input id="${id}" type="${type||'number'}" value="${P[id]||''}"></label>`;
+  return `<section><h2>Build my plan</h2>
+  <label>Sex used for the estimate<select id="sex">${opt([['m','Male'],['f','Female']],P.sex)}</select></label>
+  ${f('age','Age')}<div class="row">${f('ft','Height (ft)')}${f('inch','Height (in)')}</div>
+  ${f('weight','Current weight (lb)')}${f('target','Goal weight (lb)')}${f('end','Goal date','date')}
+  <label>Daily activity outside the gym<select id="act">${opt([[1.2,'Mostly sitting'],[1.35,'On my feet some'],[1.5,'Physical job']],P.act)}</select></label>
+  <label>Gym days per week<select id="days">${opt([2,3,4,5,6].map(n=>[n,n]),P.days)}</select></label>
+  <div class="row"><button onclick="makePlan()">Generate my plan</button></div>
+  ${P.note?`<p>${P.note}</p>`:''}</section><section><h2>Daily goals</h2>${[['cal','Calories'],['p','Protein (g)'],['c','Carbs (g)'],['f','Fat (g)'],['water','Water (oz)']].map(([k,t])=>
   `<label>${t}<input type="number" min="1" value="${S.goal[k]}" onchange="S.goal.${k}=+this.value||S.goal.${k};save();draw()"></label>`).join('')}
-  <p><small>The starting numbers are placeholders, not advice for your body. Set your own.</small></p></section>`;
+  <p><small>These are estimates, not medical advice. Check with a doctor or dietitian if you have a health condition or are pregnant or breastfeeding.</small></p></section>`;
 }};
 
 function logSet(i){const x=workout().list[i],w=+$('w'+i).value,r=+$('r'+i).value;if(!r)return;(S.sets[x.n]=S.sets[x.n]||[]).push({d:today(),w,r});save();draw()}
 function undo(i){const l=S.sets[workout().list[i].n];l.pop();save();draw()}
 function share(d,n,v){const text=`Chisel workout ${d}: ${n} sets, ${v} lb lifted`;if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard.writeText(text).then(()=>alert('Copied'))}
+function go(t){tab=t;draw();scrollTo(0,0)}
+function makePlan(){
+  const P={sex:$('sex').value,end:$('end').value};
+  ['age','ft','inch','weight','target','act','days'].forEach(k=>P[k]=+$(k).value||0);
+  const left=Math.ceil((new Date(P.end+'T00:00')-new Date())/864e5),cm=(P.ft*12+P.inch)*2.54;
+  if(!P.age||!cm||!P.weight||!P.target||!(left>0))return alert('Fill in every box and pick a future date.');
+  if(P.age<18)return alert('This planner is for adults. Please talk with a doctor or dietitian.');
+  if(P.target*.4536/(cm/100)**2<18.5)return alert('That goal weight is below a healthy range for your height. Please choose a higher one or talk with a doctor.');
+  const bmr=10*P.weight*.4536+6.25*cm-5*P.age+(P.sex==='m'?5:-161),burn=bmr*(P.act+.03*P.days);
+  const diff=P.target-P.weight,want=diff/(left/7),rate=Math.max(-P.weight*.01,Math.min(P.weight*.005,want));
+  const floor=P.sex==='m'?1500:1200,cal=Math.round(Math.max(floor,burn+rate*500)/10)*10;
+  const real=(cal-burn)/500,weeks=diff&&diff/real>0?Math.ceil(diff/real):0;
+  const prot=Math.round(P.target*.8),fat=Math.round(Math.max(P.target*.3,cal*.2/9));
+  S.goal={cal,p:prot,f:fat,c:Math.max(0,Math.round((cal-prot*4-fat*9)/4)),water:Math.min(128,Math.round(P.weight/2))};
+  let note=`Estimated daily burn: ${Math.round(burn)} calories. `;
+  if(diff){note+=`Expected change: about ${Math.abs(real).toFixed(1)} lb per week. `;
+    if(!weeks)note+='This goal cannot be reached safely with these numbers. Talk with a doctor or dietitian. ';
+    else if(weeks*7>left+7)note+=`Your date is too aggressive, so the plan is paced safely: expect about ${weeks} weeks. `;}
+  note+=`Lift ${P.days} days a week. `+(diff<0?'Add 2 or 3 easy cardio sessions of 20 to 30 minutes and aim for a daily walk.':'Add weight or reps when all sets reach 12.');
+  P.note=note;S.plan=P;S.days=P.days;day=0;if(!S.weight[today()])S.weight[today()]=P.weight;save();draw();
+}
 function addFood(){const n=$('fn').value.trim();if(!n)return $('fn').focus();const o={d:today(),n};['cal','p','c','f'].forEach(k=>o[k]=+$(k).value||0);S.food.push(o);save();draw()}
 function water(a){S.water[today()]=Math.max(0,(S.water[today()]||0)+a);save();draw()}
 function weigh(){const w=+$('bw').value;if(w>0){S.weight[today()]=w;save();draw()}}
